@@ -1,0 +1,192 @@
+<Window x:Class="ZapretAdvisor.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:ZapretAdvisor.ViewModels"
+        Title="zapret-advisor"
+        Width="1200" Height="800"
+        MinWidth="900" MinHeight="600"
+        Background="{StaticResource BackgroundBrush}"
+        WindowStyle="SingleBorderWindow">
+
+    <Window.DataContext>
+        <vm:MainViewModel/>
+    </Window.DataContext>
+
+    <Grid Margin="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>  <!-- toolbar -->
+            <RowDefinition Height="*"/>     <!-- main content -->
+            <RowDefinition Height="180"/>   <!-- log panel -->
+        </Grid.RowDefinitions>
+
+        <!-- ===== TOOLBAR ===== -->
+        <StackPanel Grid.Row="0" Orientation="Vertical" Margin="0,0,0,8">
+            <!-- Path row -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="80"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="32"/>
+                    <ColumnDefinition Width="80"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="32"/>
+                </Grid.ColumnDefinitions>
+
+                <Label Grid.Column="0" Content="winws2.exe" VerticalAlignment="Center" FontSize="12"/>
+                <TextBox Grid.Column="1"
+                         Text="{Binding Winws2Path, UpdateSourceTrigger=LostFocus}"
+                         Margin="4,2" VerticalAlignment="Center"/>
+                <Button Grid.Column="2" Content="..." Padding="4,4" Margin="2,2"
+                        Click="BrowseWinws2_Click" VerticalAlignment="Center"/>
+
+                <Label Grid.Column="3" Content="config" VerticalAlignment="Center" FontSize="12" Margin="8,0,0,0"/>
+                <TextBox Grid.Column="4"
+                         Text="{Binding ConfigPath, UpdateSourceTrigger=LostFocus}"
+                         Margin="4,2" VerticalAlignment="Center"/>
+                <Button Grid.Column="5" Content="..." Padding="4,4" Margin="2,2"
+                        Click="BrowseConfig_Click" VerticalAlignment="Center"/>
+            </Grid>
+
+            <!-- Controls row -->
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <Button Content="Start"   Width="80" Margin="0,0,4,0"
+                        Click="Start_Click"
+                        IsEnabled="{Binding IsRunning, Converter={StaticResource InvertBool}}"/>
+                <Button Content="Stop"    Width="80" Margin="0,0,4,0"
+                        Background="{StaticResource DangerBrush}"
+                        Click="Stop_Click"
+                        IsEnabled="{Binding IsRunning}"/>
+                <Button Content="Restart" Width="80" Margin="0,0,16,0"
+                        Click="Restart_Click"/>
+                <Button Content="Copy diagnostic prompt" Width="180"
+                        Click="CopyDiagnostic_Click"/>
+
+                <Border Margin="16,0,0,0" VerticalAlignment="Center"
+                        Background="{StaticResource DangerBrush}"
+                        CornerRadius="4" Padding="8,4"
+                        Visibility="{Binding HasConfigError, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Config error (exit 1/87)" Foreground="White" FontSize="12"/>
+                </Border>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- ===== MAIN CONTENT ===== -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="5"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT: Flows + Suggestions -->
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="5"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- Flows -->
+                <GroupBox Grid.Row="0" Header="Network flows">
+                    <DataGrid ItemsSource="{Binding Flows}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Profile"  Binding="{Binding Profile}"     Width="80"/>
+                            <DataGridTextColumn Header="Proto"    Binding="{Binding Proto}"       Width="45"/>
+                            <DataGridTextColumn Header="Port"     Binding="{Binding PortPattern}" Width="130"/>
+                            <DataGridTextColumn Header="↑ sent"  Binding="{Binding PktSent}"     Width="55"/>
+                            <DataGridTextColumn Header="↓ recv"  Binding="{Binding PktRecv}"     Width="55"/>
+                            <DataGridTextColumn Header="Loss%"    Binding="{Binding UdpLossPct, StringFormat=F0}" Width="50"/>
+                            <DataGridTextColumn Header="RST%"     Binding="{Binding RstPct,     StringFormat=F0}" Width="45"/>
+                            <DataGridTextColumn Header="Retx%"   Binding="{Binding RetxPct,    StringFormat=F0}" Width="45"/>
+                            <DataGridTextColumn Header="Process"  Binding="{Binding Process}"    Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </GroupBox>
+
+                <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch"
+                              Background="{StaticResource BorderBrush}"/>
+
+                <!-- Suggestions -->
+                <GroupBox Grid.Row="2" Header="Suggestions">
+                    <DataGrid x:Name="SuggestionsGrid"
+                              ItemsSource="{Binding Suggestions}"
+                              SelectionChanged="SuggestionsGrid_SelectionChanged">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Conf%"    Width="45"
+                                Binding="{Binding Confidence, StringFormat=P0}"/>
+                            <DataGridTextColumn Header="Rule"     Width="160"
+                                Binding="{Binding Rule}"/>
+                            <DataGridTextColumn Header="Flow"     Width="*"
+                                Binding="{Binding FlowDesc}"/>
+                            <DataGridTemplateColumn Header="Apply" Width="60">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Button Content="Apply" Padding="6,2"
+                                                Visibility="{Binding Action, Converter={StaticResource NotSuppressToVis}}"
+                                                Click="ApplySuggestion_Click"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </GroupBox>
+            </Grid>
+
+            <GridSplitter Grid.Column="1" Width="5" VerticalAlignment="Stretch"
+                          Background="{StaticResource BorderBrush}"/>
+
+            <!-- RIGHT: config editor + suggestion detail -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="5"/>
+                    <RowDefinition Height="160"/>
+                </Grid.RowDefinitions>
+
+                <GroupBox Grid.Row="0" Header="Config editor">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <TextBox Grid.Row="0"
+                                 Text="{Binding ConfigText, UpdateSourceTrigger=PropertyChanged}"
+                                 AcceptsReturn="True"
+                                 VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Auto"
+                                 TextWrapping="NoWrap"/>
+                        <Button Grid.Row="1" Content="Save config" Margin="0,4,0,0"
+                                HorizontalAlignment="Right"
+                                Click="SaveConfig_Click"/>
+                    </Grid>
+                </GroupBox>
+
+                <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch"
+                              Background="{StaticResource BorderBrush}"/>
+
+                <!-- Suggestion detail -->
+                <GroupBox Grid.Row="2" Header="Suggestion detail" x:Name="SuggestionDetail">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="SuggestionDetailPanel">
+                            <TextBlock x:Name="RootCauseText" Foreground="{StaticResource TextBrush}"
+                                       TextWrapping="Wrap" Margin="0,0,0,4" FontSize="12"/>
+                            <TextBox x:Name="FixPreviewText" IsReadOnly="True"
+                                     TextWrapping="NoWrap" AcceptsReturn="True"
+                                     VerticalScrollBarVisibility="Auto"
+                                     HorizontalScrollBarVisibility="Auto"
+                                     MinHeight="80"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </GroupBox>
+            </Grid>
+        </Grid>
+
+        <!-- ===== LOG ===== -->
+        <GroupBox Grid.Row="2" Header="winws2 output" Margin="0,8,0,0">
+            <ListBox ItemsSource="{Binding LogLines}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                     VirtualizingPanel.ScrollUnit="Pixel"
+                     x:Name="LogListBox"/>
+        </GroupBox>
+    </Grid>
+</Window>
